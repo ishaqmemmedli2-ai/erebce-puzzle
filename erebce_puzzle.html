@@ -1,0 +1,633 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ərəbcə — Azərbaycanca Söz Pazlı</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter və Ərəb hərflərinin (hərəkələrin) aydın görünməsi üçün Amiri & Noto Naskh Arabic -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Inter:wght@400;500;600;700;800&family=Noto+Naskh+Arabic:wght@500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background: linear-gradient(135deg, #fdfbf7 0%, #f3efe6 100%);
+            color: #1e293b;
+            min-height: 100vh;
+            user-select: none;
+        }
+
+        .arabic-text {
+            font-family: 'Noto Naskh Arabic', 'Amiri', serif;
+            direction: rtl;
+            line-height: 1.8;
+        }
+
+        /* Pazl kartı dizaynı */
+        .puzzle-card {
+            transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+            position: relative;
+        }
+
+        .puzzle-card:hover:not(.matched) {
+            transform: translateY(-2px);
+            box-shadow: 0 10px 20px -5px rgba(16, 185, 129, 0.15);
+        }
+
+        /* Pazl çıxıntı və girinti effektləri (Böyük ekranlarda vizual birləşmə hissi) */
+        @media (min-width: 640px) {
+            .az-card::after {
+                content: '';
+                position: absolute;
+                right: -10px;
+                top: 50%;
+                transform: translateY(-50%);
+                width: 18px;
+                height: 18px;
+                background-color: inherit;
+                border-top: 2px solid;
+                border-right: 2px solid;
+                border-color: inherit;
+                border-radius: 50%;
+                z-index: 10;
+                transition: all 0.25s ease;
+            }
+
+            .ar-card::before {
+                content: '';
+                position: absolute;
+                left: -9px;
+                top: 50%;
+                transform: translateY(-50%);
+                width: 16px;
+                height: 16px;
+                background-color: #f7f4ec;
+                border-right: 2px solid;
+                border-color: inherit;
+                border-radius: 50%;
+                z-index: 10;
+            }
+        }
+
+        /* Seçilmiş vəziyyət */
+        .selected {
+            box-shadow: 0 0 0 4px rgba(245, 158, 11, 0.55) !important;
+            border-color: #d97706 !important;
+            transform: scale(1.035) !important;
+            z-index: 20;
+        }
+
+        /* Sürükləmə (Drag over) vəziyyəti */
+        .drag-over {
+            border-style: dashed !important;
+            box-shadow: 0 0 0 4px rgba(14, 165, 233, 0.45) !important;
+            transform: scale(1.04) !important;
+        }
+
+        /* Doğru tapılmış vəziyyət */
+        .matched {
+            opacity: 0.72;
+            cursor: default;
+            transform: scale(0.97);
+            box-shadow: inset 0 0 0 2px #10b981 !important;
+        }
+
+        /* Səhv cavab titrəmə animasiyası */
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            20% { transform: translateX(-8px); }
+            40% { transform: translateX(8px); }
+            60% { transform: translateX(-6px); }
+            80% { transform: translateX(6px); }
+        }
+
+        .wrong-shake {
+            animation: shake 0.4s ease-in-out;
+            background-color: #fee2e2 !important;
+            border-color: #ef4444 !important;
+        }
+
+        /* Uğur animasiyası */
+        @keyframes popIn {
+            0% { transform: scale(0.8); opacity: 0; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        .pop-in {
+            animation: popIn 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+    </style>
+</head>
+<body class="flex flex-col items-center py-6 px-3 sm:px-6">
+
+    <!-- Başlıq və Üst Panel -->
+    <header class="w-full max-w-4xl text-center mb-6">
+        <div class="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-emerald-100/80 text-emerald-800 text-xs font-semibold tracking-wide mb-2 border border-emerald-200">
+            <span>🧩 İnteraktiv Lüğət Oyunu</span>
+        </div>
+        <h1 class="text-2xl sm:text-4xl font-extrabold text-slate-800 tracking-tight">
+            Ərəbcə — Azərbaycanca Pazl
+        </h1>
+        <p class="text-slate-600 text-sm sm:text-base mt-1.5 max-w-xl mx-auto">
+            Sözləri tərcüməsi ilə birləşdirin: kartların üzərinə ardıcıl <b>klikləyin</b> və ya birini digərinin üzərinə <b>sürükləyib buraxın</b>.
+        </p>
+    </header>
+
+    <!-- İdarəetmə və Kateqoriya Seçimi -->
+    <div class="w-full max-w-4xl bg-white/90 backdrop-blur-md rounded-2xl shadow-sm border border-amber-200/60 p-4 mb-6">
+        <div class="flex flex-col md:flex-row items-center justify-between gap-4">
+            
+            <!-- Kateqoriya Düymələri -->
+            <div class="flex flex-wrap justify-center gap-2 w-full md:w-auto" id="category-tabs">
+                <button onclick="setCategory('all')" data-cat="all" class="cat-btn active px-4 py-2 rounded-xl text-sm font-semibold transition-all bg-emerald-600 text-white shadow-sm">
+                    Hamısı (22)
+                </button>
+                <button onclick="setCategory('family')" data-cat="family" class="cat-btn px-4 py-2 rounded-xl text-sm font-semibold transition-all bg-slate-100 text-slate-700 hover:bg-slate-200">
+                    Ailə üzvləri (14)
+                </button>
+                <button onclick="setCategory('professions')" data-cat="professions" class="cat-btn px-4 py-2 rounded-xl text-sm font-semibold transition-all bg-slate-100 text-slate-700 hover:bg-slate-200">
+                    Peşələr (8)
+                </button>
+            </div>
+
+            <!-- Statistika və Köməkçi Düymələr -->
+            <div class="flex items-center justify-between sm:justify-end gap-3 w-full md:w-auto border-t md:border-t-0 pt-3 md:pt-0 border-slate-100">
+                <div class="flex items-center gap-3 text-sm">
+                    <div class="bg-amber-50 border border-amber-200 px-3 py-1.5 rounded-xl flex items-center gap-1.5">
+                        <span class="text-amber-600 font-bold">Xal:</span>
+                        <span id="score-display" class="font-extrabold text-slate-800">0</span>
+                    </div>
+                    <div class="bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-xl flex items-center gap-1.5">
+                        <span class="text-emerald-700 font-bold">Mərhələ:</span>
+                        <span id="round-display" class="font-extrabold text-slate-800">1/1</span>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-2">
+                    <button onclick="toggleDictionaryModal(true)" title="Bütün sözlərin siyahısı" class="p-2.5 rounded-xl bg-amber-100 hover:bg-amber-200 text-amber-900 font-semibold text-sm transition flex items-center gap-1.5">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+                        </svg>
+                        <span class="hidden sm:inline">Lüğət</span>
+                    </button>
+                    <button onclick="restartGame()" title="Yenidən qarışdır" class="p-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-white font-semibold text-sm transition flex items-center gap-1.5">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                        </svg>
+                        <span class="hidden sm:inline">Yenilə</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+
+        <!-- İrəliləyiş Zolağı (Progress Bar) -->
+        <div class="w-full bg-slate-100 h-2.5 rounded-full mt-4 overflow-hidden">
+            <div id="progress-bar" class="bg-gradient-to-r from-emerald-500 to-teal-500 h-full rounded-full transition-all duration-500" style="width: 0%"></div>
+        </div>
+    </div>
+
+    <!-- Bildiriş Mesajı (Toast / Status) -->
+    <div id="status-banner" class="h-8 mb-2 flex items-center justify-center">
+        <span id="status-text" class="text-sm font-medium text-slate-500 transition-opacity">Bir söz seçin və qarşılığını tapın...</span>
+    </div>
+
+    <!-- Əsas Pazl Sahəsi -->
+    <main class="w-full max-w-4xl flex-1">
+        <div id="puzzle-board" class="grid grid-cols-2 gap-3 sm:gap-8 items-stretch">
+            <!-- Sol Sütun: Azərbaycanca -->
+            <div class="flex flex-col gap-3">
+                <div class="text-center text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">Azərbaycanca</div>
+                <div id="az-column" class="flex flex-col gap-3"></div>
+            </div>
+
+            <!-- Sağ Sütun: Ərəbcə -->
+            <div class="flex flex-col gap-3">
+                <div class="text-center text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">Ərəbcə (العربية)</div>
+                <div id="ar-column" class="flex flex-col gap-3"></div>
+            </div>
+        </div>
+
+        <!-- Mərhələ / Oyun Bitdikdə Görünən Ekran -->
+        <div id="victory-screen" class="hidden bg-white rounded-3xl shadow-xl border-2 border-emerald-200 p-8 text-center max-w-lg mx-auto mt-6 pop-in">
+            <div class="w-20 h-20 bg-emerald-100 text-emerald-600 rounded-full flex items-center justify-center mx-auto mb-4 text-4xl">
+                🎉
+            </div>
+            <h2 id="victory-title" class="text-2xl font-extrabold text-slate-800 mb-2">Əla! Mərhələ tamamlandı!</h2>
+            <p id="victory-desc" class="text-slate-600 mb-6">Bütün sözləri düzgün uyğunlaşdırdınız.</p>
+            <div class="flex flex-col sm:flex-row gap-3 justify-center">
+                <button id="next-round-btn" onclick="nextRound()" class="px-6 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-bold shadow-md transition">
+                    Növbəti Mərhələ →
+                </button>
+                <button onclick="restartGame()" class="px-6 py-3 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold transition">
+                    Yenidən Oyna
+                </button>
+            </div>
+        </div>
+    </main>
+
+    <!-- Tam Lüğət Modalı (Təkrarlamaq üçün) -->
+    <div id="dictionary-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-2xl w-full max-h-[85vh] flex flex-col shadow-2xl border border-slate-200 overflow-hidden pop-in">
+            <div class="p-5 border-b border-slate-100 flex items-center justify-between bg-amber-50/70">
+                <div>
+                    <h3 class="text-lg font-extrabold text-slate-800">📖 Tam Söz Siyahısı (22 söz)</h3>
+                    <p class="text-xs text-slate-500">Oyundan əvvəl sözləri nəzərdən keçirin</p>
+                </div>
+                <button onclick="toggleDictionaryModal(false)" class="w-9 h-9 rounded-full bg-white hover:bg-slate-100 flex items-center justify-center text-slate-600 font-bold border border-slate-200">
+                    ✕
+                </button>
+            </div>
+            <div id="dictionary-list" class="p-5 overflow-y-auto space-y-6">
+                <!-- JavaScript ilə doldurulacaq -->
+            </div>
+            <div class="p-4 border-t border-slate-100 bg-slate-50 text-right">
+                <button onclick="toggleDictionaryModal(false)" class="px-5 py-2 rounded-xl bg-emerald-600 text-white font-semibold text-sm hover:bg-emerald-700">
+                    Oyuna Qayıt
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <footer class="mt-10 text-center text-xs text-slate-400">
+        Notepad ilə <code class="bg-slate-200/70 text-slate-600 px-1.5 py-0.5 rounded">.html</code> kimi yadda saxlanılıb oflayn işlədilə bilər.
+    </footer>
+
+    <script>
+        // İstifadəçinin təqdim etdiyi bütün sözlər bazası
+        const vocabularyData = [
+            // Ailə üzvləri
+            { id: 1, category: 'family', ar: 'أُسْرَةٌ', az: 'ailə' },
+            { id: 2, category: 'family', ar: 'هَذِهِ أُسْرَتِي', az: 'bu mənim ailəmdir' },
+            { id: 3, category: 'family', ar: 'أَبٌ / أَبِي', az: 'ata / mənim atam' },
+            { id: 4, category: 'family', ar: 'أُمٌّ / أُمِّي', az: 'ana / mənim anam' },
+            { id: 5, category: 'family', ar: 'أَخٌ / أَخِي', az: 'qardaş / mənim qardaşım' },
+            { id: 6, category: 'family', ar: 'أُخْتٌ / أُخْتِي', az: 'bacı / mənim bacım' },
+            { id: 7, category: 'family', ar: 'جَدٌّ', az: 'baba' },
+            { id: 8, category: 'family', ar: 'جَدَّةٌ', az: 'nənə' },
+            { id: 9, category: 'family', ar: 'عَمٌّ', az: 'əmi' },
+            { id: 10, category: 'family', ar: 'عَمَّةٌ', az: 'bibi' },
+            { id: 11, category: 'family', ar: 'ابْنُ عَمِّي', az: 'əmioğlu' },
+            { id: 12, category: 'family', ar: 'ابْنَةُ عَمَّتِي', az: 'bibiqızı' },
+            { id: 13, category: 'family', ar: 'خَالٌ', az: 'dayı' },
+            { id: 14, category: 'family', ar: 'خَالَةٌ', az: 'xala' },
+
+            // Peşə və məşğuliyyətlər
+            { id: 15, category: 'professions', ar: 'مُهَنْدِسٌ', az: 'mühəndis' },
+            { id: 16, category: 'professions', ar: 'طَبِيبٌ / طَبِيبَةٌ', az: 'həkim / qadın həkim' },
+            { id: 17, category: 'professions', ar: 'تِلْمِيذٌ / تِلْمِيذَةٌ', az: 'şagird (oğlan) / şagird (qız)' },
+            { id: 18, category: 'professions', ar: 'مُعَلِّمَةٌ', az: 'müəllimə' },
+            { id: 19, category: 'professions', ar: 'مُمَرِّضَةٌ', az: 'tibb bacısı' },
+            { id: 20, category: 'professions', ar: 'نَجَّارٌ', az: 'dülgər' },
+            { id: 21, category: 'professions', ar: 'طَيَّارٌ', az: 'pilot' },
+            { id: 22, category: 'professions', ar: 'بَائِعٌ', az: 'satıcı' }
+        ];
+
+        // Oyun vəziyyəti (State)
+        let currentCategory = 'all';
+        let rounds = [];
+        let currentRoundIndex = 0;
+        let selectedAz = null;
+        let selectedAr = null;
+        let matchedCount = 0;
+        let totalInRound = 0;
+        let score = 0;
+        let draggedItem = null;
+
+        const WORDS_PER_ROUND = 7; // Ekranda rahat oynanılması üçün hər mərhələdə maksimum 7 söz
+
+        // Söz kartları üçün rəngarəng arxa fon və çərçivə palitrası
+        const cardColorThemes = [
+            { bg: '#ffe4e6', border: '#fda4af', text: '#881337' }, // Çəhrayı (Rose)
+            { bg: '#fef3c7', border: '#fcd34d', text: '#78350f' }, // Sarı / Kəhrəba (Amber)
+            { bg: '#dcfce7', border: '#86efac', text: '#14532d' }, // Nanə yaşılı (Emerald/Green)
+            { bg: '#e0f2fe', border: '#7dd3fc', text: '#0c4a6e' }, // Səma mavisi (Sky Blue)
+            { bg: '#f3e8ff', border: '#d8b4fe', text: '#581c87' }, // Lavanda / Bənövşəyi (Purple)
+            { bg: '#ffedd5', border: '#fdba74', text: '#7c2d12' }, // Şaftalı / Narıncı (Orange)
+            { bg: '#ccfbf1', border: '#5eead4', text: '#134e4a' }, // Firuzəyi (Teal)
+            { bg: '#fce7f3', border: '#f9a8d4', text: '#831843' }, // Açıq çəhrayı (Pink)
+            { bg: '#e0e7ff', border: '#a5b4fc', text: '#312e81' }, // İndiqo (Indigo)
+            { bg: '#ecfccb', border: '#bef264', text: '#365314' }  // Limon yaşılı (Lime)
+        ];
+
+        // Massivi qarışdırmaq üçün Fisher-Yates alqoritmi
+        function shuffleArray(array) {
+            const arr = [...array];
+            for (let i = arr.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [arr[i], arr[j]] = [arr[j], arr[i]];
+            }
+            return arr;
+        }
+
+        // Kateqoriya seçimi
+        function setCategory(cat) {
+            currentCategory = cat;
+            document.querySelectorAll('.cat-btn').forEach(btn => {
+                if (btn.dataset.cat === cat) {
+                    btn.className = 'cat-btn active px-4 py-2 rounded-xl text-sm font-semibold transition-all bg-emerald-600 text-white shadow-sm';
+                } else {
+                    btn.className = 'cat-btn px-4 py-2 rounded-xl text-sm font-semibold transition-all bg-slate-100 text-slate-700 hover:bg-slate-200';
+                }
+            });
+            restartGame();
+        }
+
+        // Oyunu sıfırlayıb mərhələlərə bölmək
+        function restartGame() {
+            score = 0;
+            currentRoundIndex = 0;
+            updateScoreUI();
+
+            let filtered = currentCategory === 'all'
+                ? [...vocabularyData]
+                : vocabularyData.filter(item => item.category === currentCategory);
+
+            filtered = shuffleArray(filtered);
+
+            // Sözləri mərhələlərə bölürük
+            rounds = [];
+            for (let i = 0; i < filtered.length; i += WORDS_PER_ROUND) {
+                rounds.push(filtered.slice(i, i + WORDS_PER_ROUND));
+            }
+
+            loadRound(0);
+        }
+
+        // Müəyyən mərhələni yükləmək
+        function loadRound(index) {
+            currentRoundIndex = index;
+            selectedAz = null;
+            selectedAr = null;
+            matchedCount = 0;
+
+            const currentWords = rounds[currentRoundIndex];
+            totalInRound = currentWords.length;
+
+            document.getElementById('round-display').textContent = `${currentRoundIndex + 1}/${rounds.length}`;
+            document.getElementById('victory-screen').classList.add('hidden');
+            document.getElementById('puzzle-board').classList.remove('hidden');
+            updateProgressBar();
+            setStatus('Bir söz seçin və tərcüməsi ilə birləşdirin...', 'text-slate-500');
+
+            const azList = shuffleArray(currentWords);
+            const arList = shuffleArray(currentWords);
+
+            const azColumn = document.getElementById('az-column');
+            const arColumn = document.getElementById('ar-column');
+            azColumn.innerHTML = '';
+            arColumn.innerHTML = '';
+
+            // Hər sütun üçün rəngləri qarışdırırıq ki, eyni cütlük eyni rənglə ipucu verməsin, amma bütün kartlar rəngarəng olsun
+            const azColors = shuffleArray(cardColorThemes);
+            const arColors = shuffleArray(cardColorThemes);
+
+            // Sol sütun: Azərbaycanca kartlar
+            azList.forEach((item, idx) => {
+                const theme = azColors[idx % azColors.length];
+                const card = createCard(item, 'az', theme);
+                azColumn.appendChild(card);
+            });
+
+            // Sağ sütun: Ərəbcə kartlar
+            arList.forEach((item, idx) => {
+                const theme = arColors[idx % arColors.length];
+                const card = createCard(item, 'ar', theme);
+                arColumn.appendChild(card);
+            });
+        }
+
+        // Pazl kartı yaratmaq (Rəngarəng fon, Həm Klik, həm də Drag-and-Drop dəstəkli)
+        function createCard(item, lang, theme) {
+            const div = document.createElement('div');
+            div.dataset.id = item.id;
+            div.dataset.lang = lang;
+            div.draggable = true;
+
+            // Rəngarəng arxa fon və çərçivə təyini
+            div.style.backgroundColor = theme.bg;
+            div.style.borderColor = theme.border;
+
+            if (lang === 'az') {
+                div.className = 'puzzle-card az-card border-2 rounded-2xl p-3.5 sm:p-4 cursor-pointer flex items-center justify-between shadow-sm min-h-[64px] sm:min-h-[72px]';
+                div.innerHTML = `
+                    <span class="font-bold text-sm sm:text-base leading-snug pr-2" style="color: ${theme.text}">${item.az}</span>
+                    <span class="status-icon bg-emerald-600 text-white rounded-full w-6 h-6 flex items-center justify-center font-bold text-xs hidden shrink-0">✓</span>
+                `;
+            } else {
+                div.className = 'puzzle-card ar-card border-2 rounded-2xl p-3 sm:p-4 cursor-pointer flex items-center justify-between shadow-sm min-h-[64px] sm:min-h-[72px]';
+                div.innerHTML = `
+                    <span class="status-icon bg-emerald-600 text-white rounded-full w-6 h-6 flex items-center justify-center font-bold text-xs hidden shrink-0">✓</span>
+                    <span class="arabic-text font-bold text-xl sm:text-2xl w-full text-right pl-2" style="color: ${theme.text}">${item.ar}</span>
+                `;
+            }
+
+            // Klik hadisəsi
+            div.addEventListener('click', () => handleCardClick(div));
+
+            // Sürükləmə (Drag & Drop) hadisələri
+            div.addEventListener('dragstart', (e) => {
+                if (div.classList.contains('matched')) {
+                    e.preventDefault();
+                    return;
+                }
+                draggedItem = div;
+                div.classList.add('opacity-60');
+                e.dataTransfer.effectAllowed = 'move';
+            });
+
+            div.addEventListener('dragend', () => {
+                div.classList.remove('opacity-60');
+                document.querySelectorAll('.drag-over').forEach(el => el.classList.remove('drag-over'));
+            });
+
+            div.addEventListener('dragover', (e) => {
+                e.preventDefault();
+                if (!draggedItem || draggedItem === div || div.classList.contains('matched')) return;
+                if (draggedItem.dataset.lang !== div.dataset.lang) {
+                    div.classList.add('drag-over');
+                }
+            });
+
+            div.addEventListener('dragleave', () => {
+                div.classList.remove('drag-over');
+            });
+
+            div.addEventListener('drop', (e) => {
+                e.preventDefault();
+                div.classList.remove('drag-over');
+                if (!draggedItem || draggedItem === div || div.classList.contains('matched')) return;
+                if (draggedItem.dataset.lang === div.dataset.lang) return;
+
+                const azCard = draggedItem.dataset.lang === 'az' ? draggedItem : div;
+                const arCard = draggedItem.dataset.lang === 'ar' ? draggedItem : div;
+                checkMatch(azCard, arCard);
+            });
+
+            return div;
+        }
+
+        // Kart klikləndikdə
+        function handleCardClick(card) {
+            if (card.classList.contains('matched')) return;
+
+            const lang = card.dataset.lang;
+
+            if (lang === 'az') {
+                if (selectedAz === card) {
+                    card.classList.remove('selected');
+                    selectedAz = null;
+                    return;
+                }
+                if (selectedAz) selectedAz.classList.remove('selected');
+                selectedAz = card;
+                card.classList.add('selected');
+            } else {
+                if (selectedAr === card) {
+                    card.classList.remove('selected');
+                    selectedAr = null;
+                    return;
+                }
+                if (selectedAr) selectedAr.classList.remove('selected');
+                selectedAr = card;
+                card.classList.add('selected');
+            }
+
+            if (selectedAz && selectedAr) {
+                const azToTest = selectedAz;
+                const arToTest = selectedAr;
+                selectedAz = null;
+                selectedAr = null;
+                checkMatch(azToTest, arToTest);
+            }
+        }
+
+        // İki kartın uyğunluğunu yoxlamaq
+        function checkMatch(azCard, arCard) {
+            const isMatch = azCard.dataset.id === arCard.dataset.id;
+
+            if (isMatch) {
+                // Doğru tapıldı!
+                azCard.classList.remove('selected');
+                arCard.classList.remove('selected');
+                azCard.classList.add('matched');
+                arCard.classList.add('matched');
+                azCard.draggable = false;
+                arCard.draggable = false;
+
+                azCard.querySelector('.status-icon').classList.remove('hidden');
+                arCard.querySelector('.status-icon').classList.remove('hidden');
+
+                matchedCount++;
+                score += 10;
+                updateScoreUI();
+                updateProgressBar();
+                setStatus('Afərin! Doğru birləşdirdiniz ✨', 'text-emerald-600 font-semibold');
+
+                // Mərhələ bitdisə
+                if (matchedCount === totalInRound) {
+                    setTimeout(showRoundComplete, 600);
+                }
+            } else {
+                // Səhv tapıldı!
+                azCard.classList.remove('selected');
+                arCard.classList.remove('selected');
+                azCard.classList.add('wrong-shake');
+                arCard.classList.add('wrong-shake');
+
+                score = Math.max(0, score - 2);
+                updateScoreUI();
+                setStatus('Uyğun gəlmədi, yenidən yoxlayın!', 'text-red-500 font-semibold');
+
+                setTimeout(() => {
+                    azCard.classList.remove('wrong-shake');
+                    arCard.classList.remove('wrong-shake');
+                }, 450);
+            }
+        }
+
+        function updateScoreUI() {
+            document.getElementById('score-display').textContent = score;
+        }
+
+        function updateProgressBar() {
+            const totalWords = rounds.reduce((acc, r) => acc + r.length, 0);
+            const completedPrevious = rounds.slice(0, currentRoundIndex).reduce((acc, r) => acc + r.length, 0);
+            const percent = Math.round(((completedPrevious + matchedCount) / totalWords) * 100);
+            document.getElementById('progress-bar').style.width = `${percent}%`;
+        }
+
+        function setStatus(text, colorClass) {
+            const el = document.getElementById('status-text');
+            el.textContent = text;
+            el.className = `text-sm transition-all ${colorClass}`;
+        }
+
+        // Mərhələ tamamlandıqda
+        function showRoundComplete() {
+            document.getElementById('puzzle-board').classList.add('hidden');
+            const victoryScreen = document.getElementById('victory-screen');
+            const nextBtn = document.getElementById('next-round-btn');
+            const title = document.getElementById('victory-title');
+            const desc = document.getElementById('victory-desc');
+
+            victoryScreen.classList.remove('hidden');
+
+            if (currentRoundIndex + 1 < rounds.length) {
+                title.textContent = `${currentRoundIndex + 1}-ci Mərhələ Tamamlandı!`;
+                desc.textContent = `Topladığınız xal: ${score}. Növbəti sözlərə keçməyə hazırsınız?`;
+                nextBtn.classList.remove('hidden');
+            } else {
+                title.textContent = `Təbriklər! Bütün sözləri bitirdiniz! 🏆`;
+                desc.textContent = `Bu kateqoriyadakı bütün sözləri öyrəndiniz. Yekun xalınız: ${score}`;
+                nextBtn.classList.add('hidden');
+            }
+        }
+
+        function nextRound() {
+            if (currentRoundIndex + 1 < rounds.length) {
+                loadRound(currentRoundIndex + 1);
+            }
+        }
+
+        // Tam Lüğət Modalını doldurmaq və açmaq/bağlamaq
+        function populateDictionary() {
+            const container = document.getElementById('dictionary-list');
+            const familyWords = vocabularyData.filter(w => w.category === 'family');
+            const profWords = vocabularyData.filter(w => w.category === 'professions');
+
+            const renderSection = (title, list) => `
+                <div>
+                    <h4 class="text-xs font-bold uppercase tracking-wider text-emerald-700 bg-emerald-50 px-3 py-1.5 rounded-lg mb-2 inline-block">${title}</h4>
+                    <div class="divide-y divide-slate-100 border border-slate-200 rounded-2xl overflow-hidden">
+                        ${list.map(w => `
+                            <div class="flex items-center justify-between px-4 py-2.5 bg-white hover:bg-amber-50/40">
+                                <span class="text-sm font-medium text-slate-700">${w.az}</span>
+                                <span class="arabic-text text-xl font-bold text-slate-900">${w.ar}</span>
+                            </div>
+                        `).join('')}
+                    </div>
+                </div>
+            `;
+
+            container.innerHTML = renderSection('Ailə üzvləri (14)', familyWords) + renderSection('Peşə və məşğuliyyətlər (8)', profWords);
+        }
+
+        function toggleDictionaryModal(show) {
+            const modal = document.getElementById('dictionary-modal');
+            if (show) {
+                modal.classList.remove('hidden');
+            } else {
+                modal.classList.add('hidden');
+            }
+        }
+
+        // Səhifə yükləndikdə oyunu başlat
+        window.onload = function() {
+            populateDictionary();
+            restartGame();
+        };
+    </script>
+</body>
+</html>
